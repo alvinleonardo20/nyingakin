@@ -1,0 +1,54 @@
+[
+ {
+  "payload": {
+   "skema": "NYINGAKIN-1",
+   "pewarta": "Pewarta-Simulasi",
+   "peristiwa": "Banjir",
+   "waktu": "2025-01-12T01:20:00Z",
+   "lat": -3.3,
+   "lng": 114.6,
+   "tempat": "Kalimantan Selatan",
+   "buram": 3,
+   "sumber": "kamera",
+   "lebar": 1200,
+   "tinggi": 776,
+   "jenis": "foto",
+   "sidik": "4aaae24aad88191f9b49c40b133760dc",
+   "sidik_berkas": "7059c3487b33e74af41de087b700b3aaf32612f05d32529a7c7b0b1ec7ad8464"
+  },
+  "kunci_publik": {
+   "kty": "EC",
+   "crv": "P-256",
+   "x": "vtdpdYbKkY_RBEmjjK7XOSeiBcv3OUUAvCx2vd6CNMU",
+   "y": "drX_5I4Bhi2AMFVxFddVHbYnc51GLm_a6K--U_eJsCQ"
+  },
+  "tanda_tangan": "yHcElhW7cRgvM8iVg2/6c9eol3NCocSxxTu1oGOGvkPnpQGMuWyhzChX0y+CYTo29YMNTI2Neb4bR283t7C1bw==",
+  "catatan": "Contoh simulasi. Waktu dan tempat segel bukan data nyata foto."
+ },
+ {
+  "payload": {
+   "skema": "NYINGAKIN-1",
+   "pewarta": "Pewarta-Simulasi",
+   "peristiwa": "Banjir",
+   "waktu": "2025-01-12T01:24:00Z",
+   "lat": -3.3,
+   "lng": 114.6,
+   "tempat": "Kalimantan Selatan",
+   "buram": 3,
+   "sumber": "kamera",
+   "lebar": 768,
+   "tinggi": 432,
+   "jenis": "video",
+   "sidik": "a05e3a2ad63a290ff23027511b6fc0c5",
+   "sidik_berkas": "-"
+  },
+  "kunci_publik": {
+   "kty": "EC",
+   "crv": "P-256",
+   "x": "vtdpdYbKkY_RBEmjjK7XOSeiBcv3OUUAvCx2vd6CNMU",
+   "y": "drX_5I4Bhi2AMFVxFddVHbYnc51GLm_a6K--U_eJsCQ"
+  },
+  "tanda_tangan": "Q6DtXJt3r0/HJXVrHBKI5YhJOIW1WBsiJZaOGPJm3/uE0wbqjnhcs3+Y3zOO+/yzhTBNGLwsk5qJ/r13Dgnzrw==",
+  "catatan": "Contoh simulasi. Waktu dan tempat segel bukan data nyata foto."
+ }
+]
