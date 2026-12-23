@@ -186,8 +186,12 @@ function verifyFrames(frames,w,h,fp,opt={}){
     if(best&&best.lolos)break;}
   return best;}
 
-/* ---------- VARIAN VIDEO: Haar 4 tingkat, langkah lebih besar, tanpa mode petak ---------- */
-const VL=4,VD=112;
+/* ---------- VARIAN VIDEO v2: Haar 5 tingkat (blok 32 piksel, tetap terbaca pada 480p), petak 16 x 8, sisipan simetris (+D/4 untuk bit 0, -D/4 untuk bit 1).
+   Kompresi menarik koefisien ke nol, sehingga pada v1 bit 1 runtuh menjadi bit 0. Pada v2 keduanya melemah
+   bersama dan tandanya tetap terbaca. Pencocokan memakai jarak Hamming ke buku segel, bukan hanya koreksi galat. ---------- */
+const VL=5,VD=192,VMAKS=64,VX=16,VY=8;
+const PV=(()=>{const a=Array.from({length:256},(_,i)=>i);let x=0x4e59494e;for(let i=255;i>0;i--){x^=x<<13;x>>>=0;x^=x>>>17;x^=x<<5;x>>>=0;const j=x%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;})(); // tiap petak memuat 256 bit tepat sekali
+const vIdx=(s,i,j)=>PV[s*VX*VY+(i%VY)*VX+(j%VX)];
 function fwdN(Y,w,h,N){const lv=[];let A=Y,cw=w,ch=h;for(let l=0;l<N;l++){const nw=cw>>1,nh=ch>>1,a=new Float32Array(nw*nh),H=new Float32Array(nw*nh),V=new Float32Array(nw*nh),D=new Float32Array(nw*nh);
   for(let i=0;i<nh;i++)for(let j=0;j<nw;j++){const p=A[2*i*cw+2*j],q=A[2*i*cw+2*j+1],r=A[(2*i+1)*cw+2*j],s=A[(2*i+1)*cw+2*j+1],k=i*nw+j;a[k]=(p+q+r+s)/2;H[k]=(p+q-r-s)/2;V[k]=(p-q+r-s)/2;D[k]=(p-q-r+s)/2;}
   lv.push({H,V,D,w:nw,h:nh});A=a;cw=nw;ch=nh;}return {A,lv};}
@@ -196,13 +200,26 @@ function invN(T){let A=T.A;for(let l=T.lv.length-1;l>=0;l--){const {H,V,D,w,h}=T
 function embedVideo(rgba,w,h,fp,opt={}){const delta=opt.delta||VD,m=1<<VL,W=w-w%m,H=h-h%m,cw=codeword(fp),n=W*H;let Y=new Float32Array(n);const Y0=new Float32Array(n);
   for(let i=0;i<H;i++)for(let j=0;j<W;j++){const p=4*(i*w+j);Y0[i*W+j]=Y[i*W+j]=0.299*rgba[p]+0.587*rgba[p+1]+0.114*rgba[p+2];}
   for(let it=0;it<(opt.iters||3);it++){const T=fwdN(Y,W,H,VL),B=T.lv[VL-1];
-    for(let s=0;s<2;s++){const S=s?B.V:B.H;for(let i=0;i<B.h;i++)for(let j=0;j<B.w;j++){const d=cw[bitIdx(s,i,j)]*delta/2,k=i*B.w+j;S[k]=delta*Math.round((S[k]-d)/delta)+d;}}
+    for(let s=0;s<2;s++){const S=s?B.V:B.H;for(let i=0;i<B.h;i++)for(let j=0;j<B.w;j++){const d=cw[vIdx(s,i,j)]?-delta/4:delta/4,k=i*B.w+j;S[k]=delta*Math.round((S[k]-d)/delta)+d;}}
     Y=invN(T);for(let k=0;k<n;k++)Y[k]=clamp(Y[k],0,255);}
   const out=new Uint8ClampedArray(rgba);for(let i=0;i<H;i++)for(let j=0;j<W;j++){const p=4*(i*w+j),e=Y[i*W+j]-Y0[i*W+j];out[p]=rgba[p]+e;out[p+1]=rgba[p+1]+e;out[p+2]=rgba[p+2]+e;}return out;}
-function verifyVideo(frames,w,h,fp,opt={}){const delta=opt.delta||VD,m=1<<VL,W=w-w%m,H=h-h%m,cw=codeword(fp),v=new Float64Array(256),f=2*Math.PI/delta;
-  for(const rgba of frames){const Y=new Float32Array(W*H);for(let i=0;i<H;i++)for(let j=0;j<W;j++){const p=4*(i*w+j);Y[i*W+j]=0.299*rgba[p]+0.587*rgba[p+1]+0.114*rgba[p+2];}
-    const B=fwdN(Y,W,H,VL).lv[VL-1];for(let i=0;i<B.h;i++)for(let j=0;j<B.w;j++){const k=i*B.w+j;v[bitIdx(0,i,j)]+=Math.cos(f*B.H[k]);v[bitIdx(1,i,j)]+=Math.cos(f*B.V[k]);}}
-  const {bits,r}=decodeVotes(v);let e=0;for(let k=0;k<256;k++)if(bits[k]!==cw[k])e++;return {lolos:!!r&&r.msg.every((b,i)=>b===fp[i]),ber:e/256};}
+function lipat(frames,w,h,ox,oy,delta){const m=1<<VL,W=(w-ox)-(w-ox)%m,H=(h-oy)-(h-oy)%m,f=2*Math.PI/delta,F=[new Float64Array(VX*VY),new Float64Array(VX*VY)];
+  for(const rgba of frames){const Y=new Float32Array(W*H);for(let i=0;i<H;i++)for(let j=0;j<W;j++){const p=4*((i+oy)*w+j+ox);Y[i*W+j]=0.299*rgba[p]+0.587*rgba[p+1]+0.114*rgba[p+2];}
+    const B=fwdN(Y,W,H,VL).lv[VL-1];for(let i=0;i<B.h;i++)for(let j=0;j<B.w;j++){const k=i*B.w+j,q=(i%VY)*VX+(j%VX);F[0][q]+=Math.sin(f*B.H[k]);F[1][q]+=Math.sin(f*B.V[k]);}}return F;}
+function suara(F,py,px){const v=new Float64Array(256);for(let s=0;s<2;s++)for(let i=0;i<VY;i++)for(let j=0;j<VX;j++)v[vIdx(s,i+py,j+px)]+=F[s][i*VX+j];return v;}
+const kemas=b=>{const o=new Uint32Array(8);for(let i=0;i<256;i++)if(b[i])o[i>>5]|=1<<(i&31);return o;},pc=x=>{x-=(x>>>1)&0x55555555;x=(x&0x33333333)+((x>>>2)&0x33333333);return Math.imul((x+(x>>>4))&0x0f0f0f0f,0x01010101)>>>24;},jarakK=(a,b)=>{let e=0;for(let i=0;i<8;i++)e+=pc(a[i]^b[i]);return e;};
+const keBit=v=>{const b=new Uint8Array(256);for(let i=0;i<256;i++)b[i]=v[i]<0?1:0;return b;},jarak=(a,b)=>{let e=0;for(let k=0;k<256;k++)e+=a[k]^b[k];return e;};
+/* segel: [{sidik,cw}]. Mengembalikan segel terdekat bila galat <= VMAKS dari 256 bit. */
+function scanVideo(frames,w,h,segel,opt={}){const delta=opt.delta||VD,maks=opt.maks||VMAKS;let best={jarak:257};
+  const coba=(F,py,px,ox,oy)=>{const b=keBit(suara(F,py,px));for(const s of segel){const e=jarak(b,s.cw);if(e<best.jarak)best={sidik:s.sidik,segel:s,jarak:e,ox,oy,py,px};}};
+  coba(lipat(frames,w,h,0,0,delta),0,0,0,0);
+  /* rekaman yang dipotong: cari ulang letak petak, kasar 8 piksel lalu halus 2 piksel di sekitar calon terbaik */
+  if(best.jarak>maks&&opt.potong!==false){const m=1<<VL,amb=n=>frames.length>n?frames.filter((_,i)=>i%Math.ceil(frames.length/n)===0):frames,sub=amb(6),K=segel.map(s=>kemas(s.cw)),seen=new Set(),c=[];
+    const nilai=(ox,oy,fr)=>{const F=lipat(fr,w,h,ox,oy,delta);let t=0;for(let py=0;py<VY;py++)for(let px=0;px<VX;px++){const b=kemas(keBit(suara(F,py,px)));for(let q=0;q<K.length;q++){const e=jarakK(b,K[q]);if(e<best.jarak)best={sidik:segel[q].sidik,segel:segel[q],jarak:e,ox,oy,py,px};}}for(const a of F)for(const v of a)t+=Math.abs(v);return t;};
+    for(let oy=0;oy<m;oy+=8)for(let ox=0;ox<m;ox+=8)c.push([nilai(ox,oy,sub),ox,oy]);
+    if(best.jarak>maks){c.sort((a,b)=>b[0]-a[0]);const full=amb(10);for(const [,x,y] of c.slice(0,3)){for(const dy of [-4,-2,0,2,4])for(const dx of [-4,-2,0,2,4]){const ox=(x+dx+m)%m,oy=(y+dy+m)%m,k=ox*64+oy;if(seen.has(k))continue;seen.add(k);nilai(ox,oy,full);if(best.jarak<=maks)break;}if(best.jarak<=maks)break;}}}
+  best.lolos=best.jarak<=maks;best.ber=best.jarak/256;return best;}
+function verifyVideo(frames,w,h,fp,opt={}){return scanVideo(frames,w,h,[{sidik:null,cw:codeword(fp)}],Object.assign({potong:false},opt));}
 /* baca buta: sidik diurai langsung dari piksel lalu dicocokkan ke daftar sidik yang dikenal */
 function scan(rgba,w,h,known){const Y=toYCC(rgba,w,h).Y,offs=[[0,0]];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(x||y)offs.push([x,y]);
   for(const [ox,oy] of offs){const {S,w:bw,h:bh}=soft(Y,w,h,ox,oy,DELTA);const hh=Math.floor(bh/TC)*TC,ww=Math.floor(bw/TC)*TC;if(hh<TC||ww<TC)continue;
@@ -213,6 +230,6 @@ function scan(rgba,w,h,known){const Y=toYCC(rgba,w,h).Y,offs=[[0,0]];for(let y=0
   return null;}
 async function sha256(bytes){ if(root.crypto&&root.crypto.subtle){return new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes));} return new Uint8Array(require('crypto').createHash('sha256').update(Buffer.from(bytes)).digest()); }
 async function fingerprint(owner,ts){const h=await sha256(new TextEncoder().encode(owner+'|'+ts));return h.slice(0,16);}
-const API={scan,embed,verify,verifyFrames,embedVideo,verifyVideo,verifyAuto,resize,tamperMap,fingerprint,rsEncode,rsDecode,codeword,sha256,DELTA};
+const API={_v:{fwdN,invN,bitIdx,codeword,decodeVotes,TC},scan,embed,verify,verifyFrames,embedVideo,verifyVideo,scanVideo,VMAKS,verifyAuto,resize,tamperMap,fingerprint,rsEncode,rsDecode,codeword,sha256,DELTA};
 if(typeof module!=='undefined'&&module.exports)module.exports=API;else root.NyingakinCore=API;
 })(typeof globalThis!=='undefined'?globalThis:this);
