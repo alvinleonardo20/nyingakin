@@ -1,7 +1,7 @@
-/* NYINGAKIN core, diturunkan dari core RUPAKSA tanpa mengubah parameter tanda air.
-   Tambahan: embedVideo dan verifyVideo, penggabungan suara antar bingkai video.
-   RUPAKSA core: tanda air DWT-Haar 3 tingkat + QIM (Δ=40) + Reed-Solomon RS(32,16), mode petak.
-   Interoperabel dengan implementasi rujukan Python (wm.py, mode 'tile'). */
+/* NYINGAKIN core, segel waktu dan tempat pada rekaman warga.
+   Foto : Haar 3 tingkat, langkah 40, petak 32 x 32, dibaca lewat kode koreksi galat lalu dicocokkan ke buku segel.
+   Video: Haar 5 tingkat, langkah 192, petak 16 x 8, suara digabung antarbingkai lalu dicocokkan ke buku segel.
+   Pencocokan sah bila beda dengan segel terdaftar paling banyak 64 dari 256 bit. */
 (function(root){
 'use strict';
 const L=3, DELTA=40, TC=32, KEY_BT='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';
@@ -140,7 +140,7 @@ function tamperMap(rgba,w,h,fp,al,opt={}){
     while(st.length){const c=st.pop();comp.push(c);const y=Math.floor(c/nbx),x=c%nbx;
       for(const [dy,dx] of [[1,0],[-1,0],[0,1],[0,-1]]){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=nby||xx>=nbx)continue;const q=yy*nbx+xx;if(m[q]&&lab[q]<0){lab[q]=k;st.push(q);}}}
     if(comp.length>=cl)for(const c of comp)keep[c]=1;}
-  return {map:keep,blk,tau,nbx,nby,px:64,ox:al.ox,oy:al.oy};}
+  return {map:keep,blk,tau,med,layak:med<=.07,nbx,nby,px:64,ox:al.ox,oy:al.oy};}
 /* pengubah ukuran bikubik (untuk Node dan cadangan) */
 function resize(src,w,h,W,H){const out=new Uint8ClampedArray(W*H*4),sx=w/W,sy=h/H;
   const cub=t=>{t=Math.abs(t);return t<1?1.5*t*t*t-2.5*t*t+1:(t<2?-0.5*t*t*t+2.5*t*t-4*t+2:0);};
@@ -221,13 +221,15 @@ function scanVideo(frames,w,h,segel,opt={}){const delta=opt.delta||VD,maks=opt.m
   best.lolos=best.jarak<=maks;best.ber=best.jarak/256;return best;}
 function verifyVideo(frames,w,h,fp,opt={}){return scanVideo(frames,w,h,[{sidik:null,cw:codeword(fp)}],Object.assign({potong:false},opt));}
 /* baca buta: sidik diurai langsung dari piksel lalu dicocokkan ke daftar sidik yang dikenal */
-function scan(rgba,w,h,known){const Y=toYCC(rgba,w,h).Y,offs=[[0,0]];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(x||y)offs.push([x,y]);
+/* buku segel terkemas, dihitung sekali per himpunan sidik */
+const bukuK=new WeakMap();function bukuKemas(known){let b=bukuK.get(known);if(!b||b.n!==known.size){b={n:known.size,s:[...known].map(x=>({sidik:x,k:kemas(codeword(Uint8Array.from(x.match(/../g),y=>parseInt(y,16))))}))};bukuK.set(known,b);}return b.s;}
+function scan(rgba,w,h,known,opt={}){let dekat=null;const seg=opt.buku===false?[]:bukuKemas(known);const Y=toYCC(rgba,w,h).Y,offs=[[0,0]];for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(x||y)offs.push([x,y]);
   for(const [ox,oy] of offs){const {S,w:bw,h:bh}=soft(Y,w,h,ox,oy,DELTA);const hh=Math.floor(bh/TC)*TC,ww=Math.floor(bw/TC)*TC;if(hh<TC||ww<TC)continue;
     const F=[new Float64Array(TC*TC),new Float64Array(TC*TC)];for(let s=0;s<2;s++)for(let i=0;i<hh;i++)for(let j=0;j<ww;j++)F[s][(i%TC)*TC+(j%TC)]+=S[s][i*bw+j];
     const cand=[];for(let py=0;py<TC;py++)for(let px=0;px<TC;px++){const v=new Float64Array(256);for(let s=0;s<2;s++)for(let i=0;i<TC;i++){const ri=((i+py)%TC)*TC;for(let j=0;j<TC;j++)v[BT[s*TC*TC+i*TC+j]]+=F[s][ri+((j+px)%TC)];}
       let sc=0;for(let k=0;k<256;k++)sc+=Math.abs(v[k]);cand.push({v,py,px,sc});}
-    cand.sort((a,b)=>b.sc-a.sc);for(const c of cand.slice(0,4)){const {r}=decodeVotes(c.v);if(!r)continue;const m=r.msg.map(b=>b.toString(16).padStart(2,'0')).join('');if(known.has(m))return {sidik:m,ox,oy,py:c.py,px:c.px};}}
-  return null;}
+    cand.sort((a,b)=>b.sc-a.sc);for(const c of cand.slice(0,4)){const {bits,r}=decodeVotes(c.v);if(seg.length){const b=kemas(bits);for(const q of seg){const e=jarakK(b,q.k);if(e<=VMAKS&&(!dekat||e<dekat.jarak))dekat={sidik:q.sidik,jarak:e,ox,oy,py:c.py,px:c.px};}if(dekat&&dekat.jarak<=40)return dekat;}if(!r)continue;const m=r.msg.map(b=>b.toString(16).padStart(2,'0')).join('');if(known.has(m))return {sidik:m,ox,oy,py:c.py,px:c.px};}}
+  return dekat;}
 async function sha256(bytes){ if(root.crypto&&root.crypto.subtle){return new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes));} return new Uint8Array(require('crypto').createHash('sha256').update(Buffer.from(bytes)).digest()); }
 async function fingerprint(owner,ts){const h=await sha256(new TextEncoder().encode(owner+'|'+ts));return h.slice(0,16);}
 const API={_v:{fwdN,invN,bitIdx,codeword,decodeVotes,TC},scan,embed,verify,verifyFrames,embedVideo,verifyVideo,scanVideo,VMAKS,verifyAuto,resize,tamperMap,fingerprint,rsEncode,rsDecode,codeword,sha256,DELTA};
